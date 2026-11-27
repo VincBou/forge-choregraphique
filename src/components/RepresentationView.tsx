@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatChoreographyLine, hasStartedLine, type ProjectDraft } from '../lib/project';
+import { formatKataLine, hasStartedLine, type ProjectDraft } from '../lib/project';
 import { getRepresentationFocus, getRepresentationThreshold } from '../lib/representation';
 
 type Props = { project: Readonly<ProjectDraft>; initialElapsedMs: number; onBack: (elapsedMs: number) => void };
@@ -103,8 +103,14 @@ export default function RepresentationView({ project, initialElapsedMs, onBack }
             const actionIndex = actionIndices.get(line.id);
             const distance = actionIndex !== undefined && focus?.lineId ? Math.abs(actionIndex - (actionIndices.get(focus.lineId) ?? actionIndex)) : 0;
             const emphasis = actionIndex !== undefined && focus?.lineId === line.id ? ' is-current' : distance === 1 ? ' is-neighbor-1' : distance === 2 ? ' is-neighbor-2' : '';
-            const text = hasStartedLine(line) ? `${formatChoreographyLine(line)}` : 'Ligne à compléter';
-            return <p className={`representation-line${emphasis}`} id={`representation-line-${line.id}`} key={line.id}><span className="representation-line-number">{sectionNumber}.{lineIndex + 1}</span>{text}</p>;
+            const [attack, defense] = hasStartedLine(line) ? formatKataLine(line) : ['Ligne à compléter', ''];
+            return <p className={`representation-line${emphasis}`} id={`representation-line-${line.id}`} key={line.id}>
+              <span className="representation-line-number">{sectionNumber}.{lineIndex + 1}</span>
+              <span className="representation-line-text">
+                <span>{attack.trim()}{defense && ' contre'}</span>
+                {defense && <span>{defense.replace(/^ contre /, '')}</span>}
+              </span>
+            </p>;
           })}
         </section>;
       })}

@@ -218,6 +218,8 @@ kbd { padding: 2px 5px; margin-right: 5px; border: 1px solid #ffffff1a; border-r
 .representation-section-heading > span { color: #7c8799; font: 12px Consolas, monospace; white-space: nowrap; }
 .representation-line { display: flex; align-items: baseline; gap: 12px; padding: 6px 9px; margin: 1px 0; border-radius: 6px; color: #c5cbd5; font-size: 16px; line-height: 1.45; transition: font-size .3s ease, font-weight .3s ease, color .3s ease, background-color .3s ease; scroll-margin-top: 155px; }
 .representation-line-number { flex: 0 0 34px; color: #727d8e; font: 11px Consolas, monospace; }
+.representation-line-text { min-width: 0; overflow-wrap: anywhere; }
+.representation-line-text > span { display: block; }
 .representation-line.is-neighbor-1 { font-size: 20px; }
 .representation-line.is-neighbor-2 { font-size: 18px; }
 .representation-line.is-current { color: #fff4df; background: #e9ad5615; font-size: 26px; font-weight: 700; }

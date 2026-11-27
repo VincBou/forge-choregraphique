@@ -65,6 +65,28 @@ describe('App security and editor basics', () => {
     expect(screen.getByRole('combobox', { name: 'Attaquant, ligne 1.1' })).toHaveValue('Combattant A');
   });
 
+  it('puts the defender on a separate row within the same timed action in representation', () => {
+    render(<App />);
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Fin de Phrase d’armes 1' }), { target: { value: '10' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Attaquant, ligne 1.1' }), { target: { value: 'Combattant A' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Mouvement de main, ligne 1.1' }), { target: { value: 'Prime' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Défenseur facultatif, ligne 1.1' }), { target: { value: 'Combattant B' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Mouvement de main du défenseur, ligne 1.1' }), { target: { value: 'Seconde' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une ligne après 1.1' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Attaquant, ligne 1.2' }), { target: { value: 'Combattant B' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Vue Représentation' }));
+
+    const attack = screen.getByText('Combattant A Prime contre');
+    const defense = screen.getByText('Combattant B qui Seconde');
+    expect(attack.nextElementSibling).toBe(defense);
+    expect(screen.getByText('Combattant B', { exact: true }).nextElementSibling).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lancer' }));
+    const activeAction = attack.closest('.representation-line');
+    expect(activeAction).toHaveClass('is-current');
+    expect(activeAction).toContainElement(defense);
+  });
+
   it('guides through all twelve editor zones in order and finishes the tour', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Comment ça marche ?' }));
