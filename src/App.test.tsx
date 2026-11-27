@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { STORAGE_KEY } from './lib/project';
 
 describe('App security and editor basics', () => {
   beforeEach(() => window.localStorage.clear());
@@ -68,18 +69,43 @@ describe('App security and editor basics', () => {
   it('puts the defender on a separate row within the same timed action in representation', () => {
     render(<App />);
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Fin de Phrase d’armes 1' }), { target: { value: '10' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Attaquant, ligne 1.1' }), { target: { value: 'Combattant A' } });
+    const attacker = screen.getByRole('combobox', { name: 'Attaquant, ligne 1.1' });
+    fireEvent.change(attacker, { target: { value: 'Combattant A' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Mouvement de main, ligne 1.1' }), { target: { value: 'Prime' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Défenseur facultatif, ligne 1.1' }), { target: { value: 'Combattant B' } });
+    const defender = screen.getByRole('combobox', { name: 'Défenseur facultatif, ligne 1.1' });
+    fireEvent.change(defender, { target: { value: 'Combattant B' } });
+    const colorPicker = screen.getByLabelText('Couleur de Combattant A');
+    const saber = colorPicker.closest('label');
+    expect(saber?.querySelector('img')).toHaveAttribute('src', '/resources/icons/lightsaber.svg');
+    expect(saber?.querySelector('.fighter-saber-blade')).toHaveStyle({ backgroundColor: '#82A8FC' });
+    fireEvent.change(colorPicker, { target: { value: '#33aa55' } });
+    expect(saber?.querySelector('.fighter-saber-blade')).toHaveStyle({ backgroundColor: '#33aa55' });
+    expect(attacker).toHaveStyle({ color: '#33aa55' });
+    expect(defender).toHaveStyle({ color: '#F87171' });
+    const fighterName = screen.getByRole('textbox', { name: 'Nom du combattant 1' });
+    fireEvent.change(fighterName, { target: { value: 'Alice' } });
+    fireEvent.blur(fighterName);
+    expect(attacker).toHaveValue('Alice');
+    expect(attacker).toHaveStyle({ color: '#33aa55' });
     fireEvent.change(screen.getByRole('combobox', { name: 'Mouvement de main du défenseur, ligne 1.1' }), { target: { value: 'Seconde' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter une ligne après 1.1' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Attaquant, ligne 1.2' }), { target: { value: 'Combattant B' } });
+    const solo = screen.getByRole('combobox', { name: 'Attaquant, ligne 1.2' });
+    fireEvent.change(solo, { target: { value: 'Combattant A libre' } });
+    expect(solo.style.color).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'Vue Représentation' }));
 
-    const attack = screen.getByText('Combattant A Prime contre');
-    const defense = screen.getByText('Combattant B qui Seconde');
+    const attackerName = screen.getByText('Alice');
+    const defenderName = screen.getByText('Combattant B');
+    expect(attackerName).toHaveStyle({ color: '#33aa55' });
+    expect(defenderName).toHaveStyle({ color: '#F87171' });
+    const attack = attackerName.parentElement!;
+    const defense = defenderName.parentElement!;
+    expect(attack).toHaveTextContent('Alice Prime contre');
+    expect(defense).toHaveTextContent('Combattant B qui Seconde');
     expect(attack.nextElementSibling).toBe(defense);
-    expect(screen.getByText('Combattant B', { exact: true }).nextElementSibling).toBeNull();
+    const soloName = screen.getByText('Combattant A libre');
+    expect(soloName.style.color).toBe('');
+    expect(soloName.parentElement?.nextElementSibling).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Lancer' }));
     const activeAction = attack.closest('.representation-line');
@@ -108,6 +134,7 @@ describe('App security and editor basics', () => {
     const { defaultDraft, createProjectFile } = await import('./lib/project');
     const project = defaultDraft();
     project.fighters[0].name = '<img src=x onerror=alert(1)>';
+    project.fighters[0].color = '#2088cc';
     project.fighters[0].firstName = 'Alice';
     project.fighters[1].licenseNumber = '12345';
     const file = new File([JSON.stringify(createProjectFile(project))], 'projet.json', { type: 'application/json' });
@@ -119,6 +146,7 @@ describe('App security and editor basics', () => {
 
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Nom du combattant 1' })).toHaveValue('<img src=x onerror=alert(1)>'));
     expect(screen.getByText('Duel')).toBeInTheDocument();
+    expect(screen.getByLabelText(`Couleur de ${project.fighters[0].name}`)).toHaveValue('#2088cc');
     expect(container.querySelector('img[src="x"]')).toBeNull();
     expect(window.confirm).toHaveBeenCalledOnce();
   });
@@ -143,6 +171,12 @@ describe('App security and editor basics', () => {
 
     expect(await screen.findByRole('heading', { name: /Bloc Kata · Ouverture.*Lecture seule/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Actions du bloc Kata Ouverture')).toHaveTextContent(/Combattant A Parade contre Combattant B/);
+    const kataActions = within(screen.getByLabelText('Actions du bloc Kata Ouverture'));
+    const kataAttacker = kataActions.getByText('Combattant A');
+    expect(kataAttacker).toHaveStyle({ color: '#82A8FC' });
+    fireEvent.change(screen.getByLabelText('Couleur de Combattant A'), { target: { value: '#aaff55' } });
+    expect(kataAttacker).toHaveStyle({ color: '#aaff55' });
+    expect(kataActions.getByText('Combattant B')).toHaveStyle({ color: '#F87171' });
     expect(screen.queryByRole('combobox', { name: 'Attaquant, ligne 2.1' })).not.toBeInTheDocument();
     expect(screen.getByRole('spinbutton', { name: 'Fin de Bloc Kata · Ouverture' })).toBeInTheDocument();
     fireEvent.change(screen.getByRole('textbox', { name: 'Prénom du combattant 1' }), { target: { value: 'Alice' } });
@@ -237,7 +271,7 @@ describe('App security and editor basics', () => {
     fireEvent.change(hand, { target: { value: 'Parade' } });
     fireEvent.blur(hand);
     expect(screen.queryByRole('combobox', { name: 'Cible, ligne 1.1' })).not.toBeInTheDocument();
-    expect(JSON.parse(window.localStorage.getItem('forgechoree.project.v10') ?? '{}').sections[0].lines[0].target).toBe('');
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}').sections[0].lines[0].target).toBe('');
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Défenseur facultatif, ligne 1.1' }), { target: { value: 'Combattant B' } });
     const reaction = screen.getByRole('combobox', { name: 'Mouvement de main du défenseur, ligne 1.1' });
@@ -293,7 +327,7 @@ describe('App security and editor basics', () => {
     const description = screen.getByRole('textbox', { name: 'Description des actions chorégraphiques de Temps chorégraphique 1' });
     fireEvent.change(description, { target: { value: 'Entrée en scène\nPuis salut.' } });
 
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('forgechoree.project.v10') ?? '{}').sections[1].description).toBe('Entrée en scène\nPuis salut.'));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}').sections[1].description).toBe('Entrée en scène\nPuis salut.'));
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     fireEvent.click(screen.getByRole('button', { name: 'Supprimer Temps chorégraphique 1' }));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Sa description sera perdue.'));
@@ -328,7 +362,7 @@ describe('App security and editor basics', () => {
     expect(screen.getByRole('spinbutton', { name: 'Fin de Phrase d’armes 2' })).toHaveValue(15);
     expect(within(screen.getByRole('region', { name: 'Phrase d’armes 2' })).getByText('10.0')).toBeInTheDocument();
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Phrase d’armes 2' }));
-    expect(JSON.parse(window.localStorage.getItem('forgechoree.project.v10') ?? '{}').sections.filter((section: { type: string }) => section.type === 'phrase').map((phrase: { end: number }) => phrase.end)).toEqual([10, 15]);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}').sections.filter((section: { type: string }) => section.type === 'phrase').map((phrase: { end: number }) => phrase.end)).toEqual([10, 15]);
     expect(container.querySelectorAll('.phrase-group')).toHaveLength(2);
   });
 
@@ -356,7 +390,7 @@ describe('App security and editor basics', () => {
     expect(screen.getByRole('spinbutton', { name: 'Fin de Phrase d’armes 2' })).toHaveValue(5.5);
     const secondPhrase = screen.getByRole('region', { name: 'Phrase d’armes 2' });
     expect(within(secondPhrase).getByText('5.5')).toBeInTheDocument();
-    const savedDraft = JSON.parse(window.localStorage.getItem('forgechoree.project.v10') ?? '{}');
+    const savedDraft = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}');
     expect(savedDraft.sections[0].end).toBe(5.5);
     expect(savedDraft.sections[1].end).toBe(5.5);
     fireEvent.click(screen.getByRole('button', { name: 'Calculer la durée d’opposition' }));
@@ -382,7 +416,7 @@ describe('App security and editor basics', () => {
     expect(attacker1).toHaveValue('Alice');
     expect(defender1).toHaveValue('Alice');
     expect(screen.getByRole('combobox', { name: 'Attaquant, ligne 1.2' })).toHaveValue('Combattant A bis');
-    const savedDraft = JSON.parse(window.localStorage.getItem('forgechoree.project.v10') ?? '{}');
+    const savedDraft = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}');
     expect(savedDraft.fighters[0].name).toBe('Alice');
     expect(savedDraft.sections[0].lines[0].attacker).toBe('Alice');
     expect(savedDraft.sections[0].lines[0].defender).toBe('Alice');
@@ -439,7 +473,7 @@ describe('App security and editor basics', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Prénom de l’assistant 1' }), { target: { value: 'Sam' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Rôle de l’assistant 1' }), { target: { value: 'Figurant' } });
 
-    const savedDraft = JSON.parse(window.localStorage.getItem('forgechoree.project.v10') ?? '{}');
+    const savedDraft = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}');
     expect(savedDraft.info).toMatchObject({ title: 'Le duel', notes: 'Une intrigue\nUne musique', ensemble: true });
     expect(savedDraft.assistants[0]).toMatchObject({ firstName: 'Sam', role: 'Figurant' });
   });
@@ -526,7 +560,7 @@ describe('App security and editor basics', () => {
     expect(window.localStorage.getItem('forgechoree.project.v7')).toBeNull();
     expect(window.localStorage.getItem('forgechoree.project.v8')).toBeNull();
     expect(window.localStorage.getItem('forgechoree.project.v9')).toBeNull();
-    expect(window.localStorage.getItem('forgechoree.project.v10')).toBeNull();
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
     expect(screen.getByText(/brouillon local a été effacé/i)).toHaveAttribute('role', 'status');
   });
 });

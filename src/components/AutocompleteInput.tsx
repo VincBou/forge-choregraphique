@@ -12,6 +12,7 @@ type Props = {
   commaDelimited?: boolean;
   contentSized?: boolean;
   className?: string;
+  textColor?: string;
   onChange: (value: string) => void;
   onBlur?: (value: string) => void;
 };
@@ -27,6 +28,7 @@ export default function AutocompleteInput({
   commaDelimited = false,
   contentSized = false,
   className,
+  textColor,
   onChange,
   onBlur,
 }: Props) {
@@ -120,6 +122,7 @@ export default function AutocompleteInput({
         maxLength={maxLength}
         required={required}
         value={value}
+        style={textColor ? { color: textColor } : undefined}
         placeholder={placeholder}
         onFocus={(event) => { setCaret(event.currentTarget.selectionStart ?? value.length); setOpen(true); setActiveIndex(-1); }}
         onBlur={(event) => {

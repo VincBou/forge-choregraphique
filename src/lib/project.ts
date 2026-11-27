@@ -1,4 +1,5 @@
-export const STORAGE_KEY = 'forgechoree.project.v10';
+export const STORAGE_KEY = 'forgechoree.project.v11';
+export const V10_STORAGE_KEY = 'forgechoree.project.v10';
 export const V9_STORAGE_KEY = 'forgechoree.project.v9';
 export const V8_STORAGE_KEY = 'forgechoree.project.v8';
 export const V7_STORAGE_KEY = 'forgechoree.project.v7';
@@ -19,7 +20,7 @@ export const MAX_PROJECT_FILE_BYTES = 10 * 1024 * 1024;
 
 export type MovementCategory = 'main' | 'pieds' | 'combine';
 
-export type Fighter = {
+type LegacyFighter = {
   id: string;
   name: string;
   firstName: string;
@@ -28,9 +29,28 @@ export type Fighter = {
   captain: boolean;
 };
 
+export type Fighter = LegacyFighter & { color: string };
+
+const FIGHTER_COLORS = ['#82A8FC', '#F87171', '#4ADE80', '#C084FC', '#FBBF24', '#22D3EE'];
+const LEGACY_FIGHTER_KEYS = ['id', 'name', 'firstName', 'lastName', 'licenseNumber', 'captain'];
+
+export function isFighterColor(value: unknown): value is string {
+  return typeof value === 'string' && value.length === 7 && /^#[0-9a-f]{6}$/i.test(value);
+}
+
+export function nextFighterColor(fighters: readonly Fighter[]): string {
+  return FIGHTER_COLORS.find((color) => !fighters.some((fighter) => fighter.color.toUpperCase() === color))
+    ?? FIGHTER_COLORS[fighters.length % FIGHTER_COLORS.length];
+}
+
+export function getFighterColor(fighters: readonly Fighter[], name: string): string | undefined {
+  const trimmedName = name.trim();
+  return trimmedName ? fighters.find((fighter) => fighter.name.trim() === trimmedName)?.color : undefined;
+}
+
 export type ProjectCategory = 'Kata' | 'Duel' | 'Ensemble' | 'Bataille';
 
-export function calculateProjectCategory(fighters: readonly Fighter[], ensemble: boolean): ProjectCategory {
+export function calculateProjectCategory(fighters: readonly LegacyFighter[], ensemble: boolean): ProjectCategory {
   const count = fighters.filter(({ firstName, lastName, licenseNumber, captain }) =>
     captain || [firstName, lastName, licenseNumber].some((value) => value.trim().length > 0)).length;
   if (count < 2) return 'Kata';
@@ -89,7 +109,7 @@ export type ProjectDraft = {
 
 export type ProjectFile = {
   format: 'forge-choregraphique';
-  version: 6;
+  version: 7;
   project: ProjectDraft;
 };
 
@@ -100,7 +120,7 @@ type LegacyReactionLine = Omit<ChoreographyLine, 'defenderHandMovement' | 'defen
 type LegacyPhrase = Omit<PhraseDArmes, 'type' | 'lines'> & { lines: LegacyReactionLine[] };
 type LegacyV4Line = Omit<LegacyReactionLine, 'target' | 'defenderTarget'>;
 type LegacyV4Phrase = Omit<PhraseDArmes, 'type' | 'lines'> & { lines: LegacyV4Line[] };
-type V5Draft = { info: ProjectInfo; fighters: Fighter[]; assistants: Assistant[]; phrases: LegacyV4Phrase[] };
+type V5Draft = { info: ProjectInfo; fighters: LegacyFighter[]; assistants: Assistant[]; phrases: LegacyV4Phrase[] };
 type V4Draft = { fighters: string[]; phrases: LegacyV4Phrase[] };
 type V3Draft = { fighters: string[]; lines: LegacyReactionLine[] };
 type V2Line = Omit<ChoreographyLine, 'defenderHandMovement' | 'defenderFootMovement' | 'target' | 'defenderTarget'>;
@@ -112,13 +132,15 @@ export const createLineId = (): string => typeof crypto !== 'undefined' && 'rand
   ? crypto.randomUUID()
   : `line-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-const createFighter = (name: string): Fighter => ({ id: createLineId(), name, firstName: '', lastName: '', licenseNumber: '', captain: false });
+const defaultFighterColor = (index: number) => FIGHTER_COLORS[index % FIGHTER_COLORS.length];
+export const createFighter = (name: string, color: string): Fighter => ({ id: createLineId(), name, firstName: '', lastName: '', licenseNumber: '', captain: false, color });
+const createDefaultFighters = (names: string[]) => names.map((name, index) => createFighter(name, defaultFighterColor(index)));
 const createEmptyProjectInfo = (): ProjectInfo => ({ title: '', club: '', duration: '00m:00s', oppositionDuration: '00m:00s', notes: '', ensemble: false });
 const createEmptyLine = (): ChoreographyLine => ({ id: createLineId(), attacker: '', handMovement: '', footMovement: '', target: '', details: '', defender: '', defenderHandMovement: '', defenderFootMovement: '', defenderTarget: '', defenderDetails: '' });
 
 export const defaultDraft = (): ProjectDraft => ({
   info: createEmptyProjectInfo(),
-  fighters: [createFighter('Combattant A'), createFighter('Combattant B')],
+  fighters: createDefaultFighters(['Combattant A', 'Combattant B']),
   assistants: [],
   sections: [{ type: 'phrase', id: createLineId(), end: 0, lines: [createEmptyLine()] }],
 });
@@ -153,9 +175,9 @@ function isValidLegacyFighters(value: unknown): value is string[] {
   return Array.isArray(value) && value.length <= MAX_FIGHTERS && value.every((name) => isValidText(name, MAX_NAME_LENGTH));
 }
 
-function isValidFighter(value: unknown, ids: Set<string>): value is Fighter {
+function isValidLegacyFighter(value: unknown, ids: Set<string>): value is LegacyFighter {
   if (!value || typeof value !== 'object') return false;
-  const fighter = value as Fighter;
+  const fighter = value as LegacyFighter;
   return isValidId(fighter.id, ids)
     && isValidText(fighter.name, MAX_NAME_LENGTH)
     && isValidText(fighter.firstName, MAX_NAME_LENGTH)
@@ -245,7 +267,7 @@ export function isProjectDraft(value: unknown): value is ProjectDraft {
     || !Array.isArray(draft.assistants) || draft.assistants.length > MAX_ASSISTANTS
     || !Array.isArray(draft.sections) || draft.sections.length === 0) return false;
   const ids = new Set<string>();
-  if (!draft.fighters.every((fighter) => isValidFighter(fighter, ids))
+  if (!draft.fighters.every((fighter) => isValidLegacyFighter(fighter, ids) && isFighterColor(fighter.color))
     || !draft.assistants.every((assistant) => isValidAssistant(assistant, ids))) return false;
   const lineCount = { value: 0 };
   const previousEnd = { value: 0 };
@@ -268,7 +290,7 @@ function sanitizeProjectDraft(value: unknown, rejectUnknown = true, allowMissing
   const draft = value;
   const exactShape = hasExactKeys(draft, ['info', 'fighters', 'assistants', 'sections'])
     && hasExactKeys(draft.info, ['title', 'club', 'duration', 'oppositionDuration', 'notes', 'ensemble'])
-    && draft.fighters.every((fighter) => hasExactKeys(fighter, ['id', 'name', 'firstName', 'lastName', 'licenseNumber', 'captain']))
+    && draft.fighters.every((fighter) => hasExactKeys(fighter, [...LEGACY_FIGHTER_KEYS, 'color']))
     && draft.assistants.every((assistant) => hasExactKeys(assistant, ['id', 'firstName', 'lastName', 'licenseNumber', 'role']))
     && draft.sections.every((section) => section.type === 'phrase'
       ? hasExactKeys(section, section.kataBlock === undefined ? ['type', 'id', 'end', 'lines'] : ['type', 'id', 'end', 'lines', 'kataBlock'])
@@ -280,7 +302,7 @@ function sanitizeProjectDraft(value: unknown, rejectUnknown = true, allowMissing
 
   return {
     info: { title: draft.info.title, club: draft.info.club, duration: draft.info.duration, oppositionDuration: draft.info.oppositionDuration, notes: draft.info.notes, ensemble: draft.info.ensemble },
-    fighters: draft.fighters.map(({ id, name, firstName, lastName, licenseNumber, captain }) => ({ id, name, firstName, lastName, licenseNumber, captain })),
+    fighters: draft.fighters.map(({ id, name, firstName, lastName, licenseNumber, captain, color }) => ({ id, name, firstName, lastName, licenseNumber, captain, color })),
     assistants: draft.assistants.map(({ id, firstName, lastName, licenseNumber, role }) => ({ id, firstName, lastName, licenseNumber, role })),
     sections: draft.sections.map((section) => section.type === 'temps'
       ? { type: 'temps', id: section.id, end: section.end, description: section.description }
@@ -288,6 +310,16 @@ function sanitizeProjectDraft(value: unknown, rejectUnknown = true, allowMissing
         id, attacker, handMovement, footMovement, target: target ?? '', details, defender, defenderHandMovement, defenderFootMovement, defenderTarget: defenderTarget ?? '', defenderDetails,
       })), ...(section.kataBlock === undefined ? {} : { kataBlock: section.kataBlock }) }),
   };
+}
+
+function sanitizeLegacyProjectDraft(value: unknown, allowMissingTargets = false): ProjectDraft | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !('fighters' in value)
+    || !Array.isArray(value.fighters) || value.fighters.length > MAX_FIGHTERS
+    || !value.fighters.every((fighter) => hasExactKeys(fighter, LEGACY_FIGHTER_KEYS))) return null;
+  return sanitizeProjectDraft({
+    ...value,
+    fighters: value.fighters.map((fighter, index) => ({ ...fighter, color: defaultFighterColor(index) })),
+  }, true, allowMissingTargets);
 }
 
 function migrateMissingTimeDescriptions(value: unknown): ProjectDraft | null {
@@ -298,7 +330,7 @@ function migrateMissingTimeDescriptions(value: unknown): ProjectDraft | null {
     && (section as ChoreographySection).type === 'temps' && !Object.hasOwn(section, 'description')
     ? { ...section, description: '' }
     : section);
-  return sanitizeProjectDraft({ ...draft, sections });
+  return sanitizeLegacyProjectDraft({ ...draft, sections });
 }
 
 function mapLegacyReactionLine(line: Record<string, unknown>, movementCategories: ReadonlyMap<string, MovementCategory>, hasLegacyReaction = true) {
@@ -331,7 +363,7 @@ function migrateLegacyReactionDraft(value: unknown, movementCategories: Readonly
         ? { ...section, description: '' }
         : section),
   };
-  return sanitizeProjectDraft(converted, true, allowMissingTargets);
+  return sanitizeLegacyProjectDraft(converted, allowMissingTargets);
 }
 
 function sanitizeV5Draft(value: unknown): V5Draft | null {
@@ -343,12 +375,12 @@ function sanitizeV5Draft(value: unknown): V5Draft | null {
   const ids = new Set<string>();
   const lineCount = { value: 0 };
   const previousEnd = { value: 0 };
-  if (!draft.fighters.every((fighter) => isValidFighter(fighter, ids))
+  if (!draft.fighters.every((fighter) => isValidLegacyFighter(fighter, ids))
     || !draft.assistants.every((assistant) => isValidAssistant(assistant, ids))
     || !draft.phrases.every((phrase) => isValidLegacyPhrase(phrase, ids, lineCount, previousEnd))) return null;
   const exact = hasExactKeys(draft, ['info', 'fighters', 'assistants', 'phrases'])
     && hasExactKeys(draft.info, ['title', 'club', 'duration', 'oppositionDuration', 'notes', 'ensemble'])
-    && draft.fighters.every((fighter) => hasExactKeys(fighter, ['id', 'name', 'firstName', 'lastName', 'licenseNumber', 'captain']))
+    && draft.fighters.every((fighter) => hasExactKeys(fighter, LEGACY_FIGHTER_KEYS))
     && draft.assistants.every((assistant) => hasExactKeys(assistant, ['id', 'firstName', 'lastName', 'licenseNumber', 'role']))
     && draft.phrases.every((phrase) => hasExactKeys(phrase, ['id', 'end', 'lines'])
         && phrase.lines.every((line) => hasExactKeys(line, ['id', 'attacker', 'handMovement', 'footMovement', 'details', 'defender', 'defenderMovement', 'defenderDetails'])));
@@ -358,7 +390,7 @@ function sanitizeV5Draft(value: unknown): V5Draft | null {
 export function createProjectFile(project: ProjectDraft): ProjectFile {
   const safeProject = sanitizeProjectDraft(project, false);
   if (!safeProject) throw new TypeError('Invalid project draft');
-  return { format: 'forge-choregraphique', version: 6, project: safeProject };
+  return { format: 'forge-choregraphique', version: 7, project: safeProject };
 }
 
 export function createKataBlockFile(phrase: PhraseDArmes, name: string): KataBlockFile {
@@ -397,8 +429,9 @@ export function parseProjectFile(json: string, movementCategories: ReadonlyMap<s
   try {
     const value: unknown = JSON.parse(json.charCodeAt(0) === 0xfeff ? json.slice(1) : json);
     if (!hasExactKeys(value, ['format', 'version', 'project'])
-      || value.format !== 'forge-choregraphique' || ![1, 2, 3, 4, 5, 6].includes(value.version as number)) return null;
-    if (value.version === 6 || value.version === 5) return sanitizeProjectDraft(value.project);
+      || value.format !== 'forge-choregraphique' || ![1, 2, 3, 4, 5, 6, 7].includes(value.version as number)) return null;
+    if (value.version === 7) return sanitizeProjectDraft(value.project);
+    if (value.version === 6 || value.version === 5) return sanitizeLegacyProjectDraft(value.project);
     if (value.version === 4) return migrateMissingTimeDescriptions(value.project);
     if (value.version === 3) return migrateLegacyReactionDraft(value.project, movementCategories);
     if (value.version === 2) return migrateLegacyReactionDraft(value.project, movementCategories, true, false);
@@ -456,7 +489,7 @@ function isLegacyDraft(value: unknown): value is LegacyDraft {
 }
 
 function wrapLinesInFirstPhrase(fighters: string[], lines: ChoreographyLine[]): ProjectDraft {
-  return { ...defaultDraft(), fighters: fighters.map(createFighter), sections: [{ type: 'phrase', id: createLineId(), end: 0, lines: lines.map((line) => ({ ...line })) }] };
+  return { ...defaultDraft(), fighters: createDefaultFighters(fighters), sections: [{ type: 'phrase', id: createLineId(), end: 0, lines: lines.map((line) => ({ ...line })) }] };
 }
 
 export function migrateLegacyDraft(legacy: LegacyDraft, movementCategories: ReadonlyMap<string, MovementCategory>): ProjectDraft {
@@ -479,13 +512,13 @@ function migrateV4(draft: V4Draft, movementCategories: ReadonlyMap<string, Movem
   const migrated = defaultDraft();
   return {
     ...migrated,
-    fighters: draft.fighters.map(createFighter),
+    fighters: createDefaultFighters(draft.fighters),
     sections: draft.phrases.map((phrase) => ({ type: 'phrase', id: phrase.id, end: phrase.end, lines: phrase.lines.map((line) => ({ ...splitLegacyReaction(line as LegacyReactionLine, movementCategories), target: '', defenderTarget: '' })) })),
   };
 }
 
 function migrateV5(draft: V5Draft, movementCategories: ReadonlyMap<string, MovementCategory>): ProjectDraft {
-  return { info: draft.info, fighters: draft.fighters, assistants: draft.assistants,
+  return { info: draft.info, fighters: draft.fighters.map((fighter, index) => ({ ...fighter, color: defaultFighterColor(index) })), assistants: draft.assistants,
     sections: draft.phrases.map((phrase) => ({ type: 'phrase', id: phrase.id, end: phrase.end, lines: phrase.lines.map((line) => ({ ...splitLegacyReaction(line as LegacyReactionLine, movementCategories), target: '', defenderTarget: '' })) })) };
 }
 
@@ -521,12 +554,13 @@ export function loadDraft(storage?: DraftStorage, movementCategories: ReadonlyMa
       } catch { currentInvalid = true; }
     }
 
+    const v10Raw = target.getItem(V10_STORAGE_KEY);
     const v9Raw = target.getItem(V9_STORAGE_KEY);
-    if (v9Raw !== null) {
+    for (const [key, raw] of [[V10_STORAGE_KEY, v10Raw], [V9_STORAGE_KEY, v9Raw]] as const) {
+      if (raw === null) continue;
       try {
-        const v9: unknown = JSON.parse(v9Raw);
-        const migrated = sanitizeProjectDraft(v9);
-        if (migrated) return saveMigratedDraft(target, V9_STORAGE_KEY, migrated);
+        const migrated = sanitizeLegacyProjectDraft(JSON.parse(raw));
+        if (migrated) return saveMigratedDraft(target, key, migrated);
       } catch { /* Try older draft formats. */ }
     }
 
@@ -597,7 +631,7 @@ export function loadDraft(storage?: DraftStorage, movementCategories: ReadonlyMa
       } catch { /* Show the invalid-draft warning below. */ }
     }
 
-    if (currentInvalid || v9Raw !== null || v8Raw !== null || v7Raw !== null || v6Raw !== null || v5Raw !== null || v4Raw !== null || v3Raw !== null || v2Raw !== null || legacyRaw !== null) {
+    if (currentInvalid || v10Raw !== null || v9Raw !== null || v8Raw !== null || v7Raw !== null || v6Raw !== null || v5Raw !== null || v4Raw !== null || v3Raw !== null || v2Raw !== null || legacyRaw !== null) {
       return { draft: defaultDraft(), warning: 'Le brouillon enregistré est invalide. Un nouveau projet a été ouvert.', migrated: false };
     }
     return { draft: defaultDraft(), warning: null, migrated: false };
@@ -651,24 +685,20 @@ function formatTime(value: number): string {
   return Number.isInteger(value) ? value.toFixed(1) : String(value);
 }
 
-export function formatChoreographyLine(line: ChoreographyLine): string {
+export function describeChoreographyLine(line: ChoreographyLine) {
+  const attacker = line.attacker.trim();
   const details = line.details.trim();
   const defender = line.defender.trim();
   const target = (line.target ?? '').trim();
   const defenderTarget = (line.defenderTarget ?? '').trim();
   const movements = [line.handMovement.trim(), line.footMovement.trim(), target ? `(cible : ${target})` : ''].filter(Boolean).join(' ');
   const reaction = defender ? [line.defenderHandMovement.trim(), line.defenderFootMovement.trim(), defenderTarget ? `(cible : ${defenderTarget})` : '', line.defenderDetails.trim()].filter(Boolean).join(' ') : '';
-  return `${line.attacker.trim()} ${movements}${details ? ` ${details}` : ''}${defender ? ` contre ${defender}${reaction ? ` qui ${reaction}` : ''}` : ''}`;
+  return { attacker, attack: ` ${movements}${details ? ` ${details}` : ''}`, defender, reaction: reaction ? ` qui ${reaction}` : '' };
 }
 
-export function formatKataLine(line: ChoreographyLine): string[] {
-  const details = line.details.trim();
-  const defender = line.defender.trim();
-  const target = (line.target ?? '').trim();
-  const defenderTarget = (line.defenderTarget ?? '').trim();
-  const movements = [line.handMovement.trim(), line.footMovement.trim(), target ? `(cible : ${target})` : ''].filter(Boolean).join(' ');
-  const reaction = defender ? [line.defenderHandMovement.trim(), line.defenderFootMovement.trim(), defenderTarget ? `(cible : ${defenderTarget})` : '', line.defenderDetails.trim()].filter(Boolean).join(' ') : '';
-  return [`${line.attacker.trim()} ${movements}${details ? ` ${details}` : ''}`,`${defender ? ` contre ${defender}${reaction ? ` qui ${reaction}` : ''}` : ''}`];
+export function formatChoreographyLine(line: ChoreographyLine): string {
+  const { attacker, attack, defender, reaction } = describeChoreographyLine(line);
+  return `${attacker}${attack}${defender ? ` contre ${defender}${reaction}` : ''}`;
 }
 
 export function formatProject(draft: ProjectDraft): string {

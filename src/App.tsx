@@ -10,7 +10,11 @@ import {
   calculateOppositionDuration,
   defaultDraft,
   formatProject,
-  formatKataLine,
+  describeChoreographyLine,
+  createFighter,
+  getFighterColor,
+  isFighterColor,
+  nextFighterColor,
   getExportError,
   hasStartedLine,
   loadDraft,
@@ -47,6 +51,7 @@ import {
   type PhraseDArmes,
   type ParsedKataBlock,
   V9_STORAGE_KEY,
+  V10_STORAGE_KEY,
 } from './lib/project';
 
 type Movement = { nom: string; description: string; categorie: MovementCategory; caracteristiques?: string[]; cible?: string[] };
@@ -221,7 +226,7 @@ export default function App() {
   }
 
   function addFighter() {
-    if (draft.fighters.length < MAX_FIGHTERS) changeDraft({ ...draft, fighters: [...draft.fighters, { id: createLineId(), name: '', firstName: '', lastName: '', licenseNumber: '', captain: false }] });
+    if (draft.fighters.length < MAX_FIGHTERS) changeDraft({ ...draft, fighters: [...draft.fighters, createFighter('', nextFighterColor(draft.fighters))] });
   }
 
   function removeFighter(id: string) {
@@ -479,6 +484,7 @@ export default function App() {
     let cleared = false;
     try {
       window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(V10_STORAGE_KEY);
       window.localStorage.removeItem(V9_STORAGE_KEY);
       window.localStorage.removeItem(V8_STORAGE_KEY);
       window.localStorage.removeItem(V7_STORAGE_KEY);
@@ -666,7 +672,21 @@ export default function App() {
               {draft.fighters.map((fighter, index) => (
                 <div className="fighter-card" key={fighter.id}>
                   <div className="fighter-row">
-                    <span className="fighter-dot" aria-hidden="true" />
+                    <label className="fighter-color-picker">
+                      <span className="fighter-saber" aria-hidden="true">
+                        <span className="fighter-saber-blade" style={{ backgroundColor: fighter.color }} />
+                        <img src="/resources/icons/lightsaber.svg" width={32} height={32} alt="" />
+                      </span>
+                      <input
+                        type="color"
+                        aria-label={`Couleur de ${fighter.name.trim() || `combattant ${index + 1}`}`}
+                        value={fighter.color.toLowerCase()}
+                        onChange={(event) => {
+                          const color = event.currentTarget.value;
+                          if (isFighterColor(color)) updateFighter(fighter.id, 'color', color);
+                        }}
+                      />
+                    </label>
                     <input
                       aria-label={`Nom du combattant ${index + 1}`}
                       value={fighterEdits[fighter.id] ?? fighter.name}
@@ -849,7 +869,14 @@ export default function App() {
                     <div className="section-order"><button className="icon-button" type="button" aria-label={`Monter ${phraseName}`} disabled={sectionIndex === 0} onClick={() => moveSection(phrase.id, -1)}>↑</button><button className="icon-button" type="button" aria-label={`Descendre ${phraseName}`} disabled={sectionIndex === draft.sections.length - 1} onClick={() => moveSection(phrase.id, 1)}>↓</button></div>
                   </div>
                   {phrase.kataBlock ? <div className="kata-readonly-lines" aria-label={`Actions du bloc Kata ${phrase.kataBlock}`}>
-                    {phrase.lines.map((line, lineIndex) => <p key={line.id}><span>{phraseIndex + 1}.{lineIndex + 1}</span> {formatKataLine(line)[0]}   <span style={{ fontSize: '8px' }}>{formatKataLine(line)[1]}</span></p>)}
+                    {phrase.lines.map((line, lineIndex) => {
+                      const { attacker, attack, defender, reaction } = describeChoreographyLine(line);
+                      return <p key={line.id}>
+                        <span>{phraseIndex + 1}.{lineIndex + 1}</span>{' '}
+                        <span style={{ color: getFighterColor(draft.fighters, attacker) }}>{attacker}</span>{attack}
+                        {defender && <span className="kata-defender"> contre <span style={{ color: getFighterColor(draft.fighters, defender) }}>{defender}</span>{reaction}</span>}
+                      </p>;
+                    })}
                   </div> : <div
                     className={`phrase-lines${phrase.lines.length === 0 && dropTarget === `${phrase.id}:empty` ? ' is-drop-target' : ''}`}
                     onDragOver={(event) => { if (phrase.lines.length === 0) { event.preventDefault(); setDropTarget(`${phrase.id}:empty`); } }}
@@ -878,14 +905,14 @@ export default function App() {
                         >
                           <button className="line-number drag-handle" type="button" aria-label={`Faire glisser la ligne ${lineNumber} de ${phraseName}`} draggable onDragStart={(event) => handleLineDragStart(event, line.id)} onDragEnd={() => setDropTarget(null)}>{lineNumber}</button>
                           <div className="line-fields">
-                            <AutocompleteInput id={`attacker-${line.id}`} label={`Attaquant, ligne ${lineNumber}`} value={line.attacker} suggestions={fighterSuggestions} placeholder="Attaquant" contentSized required maxLength={MAX_NAME_LENGTH} onChange={(value) => updateLine(line.id, 'attacker', value)} />
+                            <AutocompleteInput id={`attacker-${line.id}`} label={`Attaquant, ligne ${lineNumber}`} value={line.attacker} textColor={getFighterColor(draft.fighters, line.attacker)} suggestions={fighterSuggestions} placeholder="Attaquant" contentSized required maxLength={MAX_NAME_LENGTH} onChange={(value) => updateLine(line.id, 'attacker', value)} />
                             <AutocompleteInput id={`hand-movement-${line.id}`} className="hand-movement-autocomplete" label={`Mouvement de main, ligne ${lineNumber}`} value={line.handMovement} suggestions={handSuggestions} placeholder="Mouvement de main" contentSized maxLength={MAX_NAME_LENGTH} onChange={(value) => updateLine(line.id, 'handMovement', value)} onBlur={() => { if (line.target && !hasTargetField(line.handMovement, line.footMovement)) updateLine(line.id, 'target', ''); }} />
                             {!(isCombinedMovement(line.handMovement) && !line.footMovement.trim()) && <AutocompleteInput id={`foot-movement-${line.id}`} className="foot-movement-autocomplete" label={`Mouvement de pieds, ligne ${lineNumber}`} value={line.footMovement} suggestions={footSuggestions} placeholder="Mouvement de pieds" contentSized maxLength={MAX_NAME_LENGTH} onChange={(value) => updateLine(line.id, 'footMovement', value)} onBlur={() => { if (line.target && !hasTargetField(line.handMovement, line.footMovement)) updateLine(line.id, 'target', ''); }} />}
                             {hasTargetField(line.handMovement, line.footMovement) && <AutocompleteInput id={`target-${line.id}`} className="target-autocomplete" label={`Cible, ligne ${lineNumber}`} value={line.target} suggestions={getTargets(line.handMovement, line.footMovement)} placeholder="Cible" contentSized maxLength={MAX_NAME_LENGTH} onChange={(value) => updateLine(line.id, 'target', value)} />}
                             <AutocompleteInput id={`details-${line.id}`} className="details-autocomplete" label={`Détail libre, ligne ${lineNumber}`} value={line.details} suggestions={getCharacteristics(line.handMovement, line.footMovement)} placeholder="Ajouter un détail…" contentSized maxLength={MAX_DETAILS_LENGTH} commaDelimited onChange={(value) => updateLine(line.id, 'details', value)} />
                             <div className="defender-group">
                               {line.defender.trim() && <span className="against-label">contre</span>}
-                              <AutocompleteInput id={`defender-${line.id}`} label={`Défenseur facultatif, ligne ${lineNumber}`} value={line.defender} suggestions={fighterSuggestions} placeholder="Défenseur" contentSized maxLength={MAX_NAME_LENGTH} onChange={(value) => updateLine(line.id, 'defender', value)} onBlur={(value) => handleDefenderBlur(line.id, value)} />
+                              <AutocompleteInput id={`defender-${line.id}`} label={`Défenseur facultatif, ligne ${lineNumber}`} value={line.defender} textColor={getFighterColor(draft.fighters, line.defender)} suggestions={fighterSuggestions} placeholder="Défenseur" contentSized maxLength={MAX_NAME_LENGTH} onChange={(value) => updateLine(line.id, 'defender', value)} onBlur={(value) => handleDefenderBlur(line.id, value)} />
                             </div>
                           </div>
                           {line.defender.trim() && (

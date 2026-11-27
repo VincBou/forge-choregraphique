@@ -19,7 +19,7 @@ describe('RepresentationView', () => {
     const onBack = vi.fn();
     const { container } = render(<RepresentationView project={project} initialElapsedMs={0} onBack={onBack} />);
 
-    expect(screen.getByText(/Combattant A Attaque/)).toBeInTheDocument();
+    expect(screen.getByText('Combattant A').parentElement).toHaveTextContent('Combattant A Attaque');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lancer' }));
     now = 7100;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatKataLine, hasStartedLine, type ProjectDraft } from '../lib/project';
+import { describeChoreographyLine, getFighterColor, hasStartedLine, type ProjectDraft } from '../lib/project';
 import { getRepresentationFocus, getRepresentationThreshold } from '../lib/representation';
 
 type Props = { project: Readonly<ProjectDraft>; initialElapsedMs: number; onBack: (elapsedMs: number) => void };
@@ -103,12 +103,14 @@ export default function RepresentationView({ project, initialElapsedMs, onBack }
             const actionIndex = actionIndices.get(line.id);
             const distance = actionIndex !== undefined && focus?.lineId ? Math.abs(actionIndex - (actionIndices.get(focus.lineId) ?? actionIndex)) : 0;
             const emphasis = actionIndex !== undefined && focus?.lineId === line.id ? ' is-current' : distance === 1 ? ' is-neighbor-1' : distance === 2 ? ' is-neighbor-2' : '';
-            const [attack, defense] = hasStartedLine(line) ? formatKataLine(line) : ['Ligne à compléter', ''];
+            const { attacker, attack, defender, reaction } = describeChoreographyLine(line);
             return <p className={`representation-line${emphasis}`} id={`representation-line-${line.id}`} key={line.id}>
               <span className="representation-line-number">{sectionNumber}.{lineIndex + 1}</span>
               <span className="representation-line-text">
-                <span>{attack.trim()}{defense && ' contre'}</span>
-                {defense && <span>{defense.replace(/^ contre /, '')}</span>}
+                {hasStartedLine(line) ? <>
+                  <span><span style={{ color: getFighterColor(project.fighters, attacker) }}>{attacker}</span>{attack.trimEnd()}{defender && ' contre'}</span>
+                  {defender && <span><span style={{ color: getFighterColor(project.fighters, defender) }}>{defender}</span>{reaction}</span>}
+                </> : <span>Ligne à compléter</span>}
               </span>
             </p>;
           })}
