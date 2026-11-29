@@ -202,6 +202,31 @@
     "categorie": "main"
   },
   {
+    "nom": "Poussée de Force",
+    "description": "Action de Force visant à repousser la cible au loin.",
+    "categorie": "main"
+  },
+  {
+    "nom": "Traction de Force",
+    "description": "Action de Force visant à attirer la cible au près.",
+    "categorie": "main"
+  },
+  {
+    "nom": "Arrêt de Force",
+    "description": "Action de Force visant à bloquer la cible en place.",
+    "categorie": "main"
+  },
+  {
+    "nom": "Éclair de Force",
+    "description": "Action de Force visant à projeter des éclairs sur la cible.",
+    "categorie": "main"
+  },
+  {
+    "nom": "Étranglement de Force",
+    "description": "Action de Force télékinétique visant à étrangler la cible en la soulevant dans les airs.",
+    "categorie": "main"
+  },
+  {
     "nom": "Attaque",
     "description": "Action offensive visant à toucher l'adversaire par la mise en mouvement de la lame vers une zone cible, avec allongement du bras. Elle se caractérise par une trajectoire et une intensité.",
     "categorie": "main",
