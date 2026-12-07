@@ -26,6 +26,8 @@ Le projet contient au moins une **Phrase d’armes**, qui regroupe les lignes d�
 
 ## Lexique des mouvements et source FFE
 
+Les décisions d’architecture et leurs compromis sont résumés dans [l’ADR 0001](./docs/adr/0001-architecture-forge-choree.md).
+
 Le lexique est dans [`src/data/mouvements.json`](./src/data/mouvements.json). Chaque entrée contient `nom` (autocomplétion), `description` et `categorie` (`main`, `pieds` ou `combine`), avec éventuellement `caracteristiques` pour le détail libre et `cible` pour proposer des cibles aux mouvements éligibles. Les champs Cible de l’attaquant et du défenseur restent facultatifs et n’apparaissent que lorsque le mouvement associé fournit `cible`. Les détails de l’attaquant et la réaction du défenseur proposent les caractéristiques des mouvements saisis, limitées au segment entre virgules sous le curseur. Cliquez sur un mouvement pour lire sa description ; elle disparaît lorsque le pointeur quitte sa ligne. La liste reste unique ; les icônes de main et de chaussure identifient les catégories, et une action combinée affiche les deux. Les SVG sont dans `public/resources/icons/`.
 
 Les mouvements FFE ajoutés proviennent du document de la Fédération française d’escrime, *Sabre Laser — Livret 1, Cahier technique*, version 02.7.2, décembre 2025 : positions et postures de garde, déplacements, techniques combinées et actions offensives (chapitres correspondants). Le fichier JSON sert d’aide à l’écriture et ne reprend pas exhaustivement le livret.

@@ -6,6 +6,8 @@ The read-only representation screen is `src/components/RepresentationView.tsx`; 
 
 This React, TypeScript, and Vite app keeps its editor in `src/App.tsx`, autocomplete and guided tour in `src/components/`, project validation, migration, JSON import and text export in `src/lib/project.ts`, PDF generation in `src/lib/pdf.ts`, and styles in `src/styles.css`. Movement and tour content live in `src/data/mouvements.json` and `src/data/tutoriel.json`; category icons are SVG files in `public/resources/icons/`. `Dockerfile` builds the static site, `compose.yaml` runs it, and `nginx/default.conf` configures the static server and response headers. The FFE source used for guard positions, footwork, combined techniques, and offensive actions is the *Sabre Laser — Livret 1, Cahier technique* PDF (v02.7.2), located beside this repository in the current workspace. Keep lexicon descriptions faithful to the corresponding chapters. Do not commit generated `dist/` files.
 
+Architecture decisions are summarized in `docs/adr/`. When a change establishes, replaces, or retires an architectural or cross-cutting product decision, add the relevant ADR. Record the decision, reason, consequences, and any migration or compatibility impact. Do not add an ADR for routine fixes or implementation details that do not alter a decision.
+
 ## Build, Test & Development Commands
 
 - `npm ci` installs the locked dependencies.
